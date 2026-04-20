@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GRAD LAVA</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #050505;
+      --text: #eaffea;
+      --muted: #a3c9a6;
+      --green: #8dff78;
+      --green2: #c4ff72;
+      --border: rgba(146, 255, 166, 0.22);
+      --shadow: rgba(0,0,0,.5);
+      --font: 'Press Start 2P', monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; background: var(--bg); }
+    body { overflow: hidden; color: var(--text); font-family: var(--font); }
+    button { font: inherit; }
+    .app { position: relative; width: 100vw; height: 100dvh; overflow: hidden; }
+    .screen { position: absolute; inset: 0; }
+
+    .landing {
+      display: grid;
+      place-items: center;
+      background:
+        radial-gradient(circle at center, rgba(141,255,120,.09), transparent 32%),
+        linear-gradient(180deg, rgba(6,10,6,.25), rgba(0,0,0,.55));
+      transition: opacity 700ms ease, transform 900ms cubic-bezier(0.16, 1, 0.3, 1);
+      z-index: 4;
+    }
+    .landing.starting { opacity: 0; transform: scale(1.16); pointer-events: none; }
+    .landing::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(180deg, rgba(255,255,255,.03) 0, rgba(255,255,255,.03) 1px, transparent 1px, transparent 4px);
+      opacity: .18;
+    }
+
+    .title-wrap { position: relative; z-index: 1; text-align: center; }
+    .game-title {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--green);
+      font-family: var(--font);
+      font-size: clamp(1.5rem, 2.3vw + .9rem, 3rem);
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      opacity: 0;
+      transform: translateY(18px) scale(.96);
+      animation: titleIn 1.4s cubic-bezier(0.16, 1, 0.3, 1) .2s forwards;
+      text-shadow: 0 0 16px rgba(141,255,120,.26), 4px 4px 0 rgba(0,0,0,.5);
+      cursor: pointer;
+    }
+    .game-title:hover, .game-title:focus-visible {
+      color: var(--green2);
+      transform: translateY(-2px) scale(1.02);
+      outline: none;
+    }
+
+    .game-view {
+      z-index: 1;
+      background: linear-gradient(180deg, #091709 0%, #060606 100%);
+      opacity: 0;
+      transition: opacity 450ms ease;
+    }
+    .game-view.active { opacity: 1; }
+
+    #gameCanvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+
+    .hud {
+      position: absolute;
+      top: 1rem;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 3;
+      display: flex;
+      gap: .5rem;
+      flex-wrap: wrap;
+      justify-content: center;
+      pointer-events: none;
+      width: min(92vw, 46rem);
+    }
+    .hud-box {
+      background: rgba(14,20,14,.88);
+      border: 1px solid var(--border);
+      box-shadow: 0 10px 30px var(--shadow);
+      padding: .9rem 1rem;
+      border-radius: .5rem;
+      min-width: 9rem;
+      text-align: center;
+    }
+    .hud-label { display: block; font-size: .68rem; color: var(--muted); margin-bottom: .5rem; }
+    .hud-value { font-size: .92rem; font-variant-numeric: tabular-nums; }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      background: rgba(0,0,0,.58);
+      z-index: 5;
+      padding: 1rem;
+    }
+    .hidden { display: none !important; }
+
+    .panel {
+      width: min(92vw, 40rem);
+      background: linear-gradient(180deg, rgba(10,16,10,.96), rgba(16,14,10,.96));
+      border: 1px solid rgba(255,153,77,.32);
+      border-radius: .75rem;
+      box-shadow: 0 20px 50px rgba(0,0,0,.5);
+      padding: clamp(1.5rem, 4vw, 2.5rem);
+      text-align: center;
+    }
+    .panel h2 { font-size: clamp(1rem, 1.2vw + .8rem, 1.7rem); color: #ffd37a; margin-bottom: 1rem; line-height: 1.7; }
+    .panel p { font-size: .72rem; color: var(--muted); margin-bottom: 1rem; line-height: 1.8; }
+    .stats { display: grid; gap: .75rem; margin: 1.5rem 0; }
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 1.1rem 1.2rem;
+      border: 1px solid rgba(141,255,120,.16);
+      border-radius: .5rem;
+      background: rgba(141,255,120,.06);
+      font-size: .68rem;
+      text-align: left;
+      line-height: 1.8;
+    }
+    .restart-btn {
+      min-width: 15rem;
+      padding: 1rem 1.2rem;
+      border-radius: .5rem;
+      background: linear-gradient(180deg, rgba(141,255,120,.2), rgba(96,192,88,.14));
+      border: 1px solid rgba(141,255,120,.36);
+      color: var(--green2);
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    @keyframes titleIn {
+      from { opacity: 0; transform: translateY(18px) scale(.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @media (max-width: 640px) {
+      .game-title { font-size: clamp(1.2rem, 3.6vw + .5rem, 1.7rem); line-height: 1.6; }
+      .hud-box { min-width: 7.4rem; padding: .7rem .8rem; }
+      .hud-label { font-size: .55rem; }
+      .hud-value { font-size: .68rem; }
+      .restart-btn { min-width: 100%; }
+      .panel h2 { line-height: 1.8; }
+      .stat-row { font-size: .6rem; line-height: 2; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <section class="screen landing" id="landingScreen" aria-label="Start screen">
+      <div class="title-wrap">
+        <button class="game-title" id="startButton" type="button" aria-label="Start game">./ GRAD LAVA</button>
+      </div>
+    </section>
+
+    <main class="screen game-view" id="gameScreen" aria-label="Game area">
+      <canvas id="gameCanvas"></canvas>
+
+      <section class="hud" aria-label="Game stats">
+        <div class="hud-box">
+          <span class="hud-label">Blocks Climbed</span>
+          <span class="hud-value" id="blocksValue">0</span>
+        </div>
+      </section>
+
+      <section class="overlay hidden" id="gameOverOverlay" aria-live="polite">
+        <div class="panel">
+          <h2>You lost</h2>
+          <p>The lava caught you.</p>
+          <div class="stats">
+            <div class="stat-row"><span>Blocks climbed</span><strong id="finalBlocks">0</strong></div>
+            <div class="stat-row"><span>Highest altitude</span><strong id="finalHeight">0</strong></div>
+          </div>
+          <button class="restart-btn" id="restartButton" type="button">./ restart</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const landingScreen = document.getElementById('landingScreen');
+    const startButton = document.getElementById('startButton');
+    const gameScreen = document.getElementById('gameScreen');
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const blocksValue = document.getElementById('blocksValue');
+    const gameOverOverlay = document.getElementById('gameOverOverlay');
+    const finalBlocks = document.getElementById('finalBlocks');
+    const finalHeight = document.getElementById('finalHeight');
+    const restartButton = document.getElementById('restartButton');
+
+    let width = 0, height = 0, animationId = 0, lastTime = 0, started = false;
+    const keys = { left: false, right: false, jump: false };
+    const gravity = 1850, moveSpeed = 300, jumpVelocity = 860;
+    const platformGapY = 78, platformMinW = 140, platformMaxW = 240, platformHeight = 18;
+    const lavaSpeed = 55;
+
+    let cameraY = 0, bestHeight = 0, landedPlatforms = 0, gameOver = false, lavaHeight = 0;
+    const player = {
+      x: 0, y: 0, w: 30, h: 30,
+      vx: 0, vy: 0, onGround: false,
+      jumpQueued: false, jumpCount: 0,
+      facing: 1, color: '#d8ffd2'
+    };
+
+    let platforms = [], nextPlatformY = 0;
+    let lavaYWorld = 0;
+
+    function resizeCanvas() {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      const ratio = Math.max(1, Math.min(window.devicePixelRatio || 1, 2));
+      canvas.width = Math.floor(width * ratio);
+      canvas.height = Math.floor(height * ratio);
+      canvas.style.width = width + 'px';
+      canvas.style.height = height + 'px';
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    }
+
+    function randomRange(min, max) {
+      return Math.random() * (max - min) + min;
+    }
+
+    function createPlatform(y, centerBias = false) {
+      const w = randomRange(platformMinW, platformMaxW);
+      const x = centerBias
+        ? width / 2 - w / 2 + randomRange(-60, 60)
+        : randomRange(30, Math.max(31, width - w - 30));
+      return { x, y, w, h: platformHeight, counted: false, pulse: Math.random() * Math.PI * 2 };
+    }
+
+    function seedPlatforms() {
+      platforms = [];
+      const baseY = height - 90;
+      platforms.push({ x: width / 2 - 130, y: baseY, w: 260, h: platformHeight, counted: true, pulse: 0 });
+      let y = baseY - 78;
+      for (let i = 0; i < 18; i++) {
+        platforms.push(createPlatform(y, i < 4));
+        y -= platformGapY;
+      }
+      nextPlatformY = y;
+    }
+
+    function updateHud() {
+      blocksValue.textContent = String(landedPlatforms);
+    }
+
+    function resetGame() {
+      resizeCanvas();
+      seedPlatforms();
+      player.x = width / 2 - player.w / 2;
+      player.y = height - 140;
+      player.vx = 0;
+      player.vy = 0;
+      player.onGround = false;
+      player.jumpQueued = false;
+      player.jumpCount = 0;
+      player.facing = 1;
+      cameraY = 0;
+      bestHeight = 0;
+      landedPlatforms = 0;
+      gameOver = false;
+      lastTime = 0;
+      lavaHeight = 0;
+      lavaYWorld = height + 120;
+      gameOverOverlay.classList.add('hidden');
+      updateHud();
+    }
+
+    function startGame() {
+      if (!started) {
+        started = true;
+        gameScreen.classList.add('active');
+      }
+      resetGame();
+      landingScreen.classList.add('starting');
+      setTimeout(() => landingScreen.classList.add('hidden'), 760);
+      cancelAnimationFrame(animationId);
+      animationId = requestAnimationFrame(loop);
+    }
+
+    function triggerGameOver() {
+      if (gameOver) return;
+      gameOver = true;
+      finalBlocks.textContent = String(landedPlatforms);
+      finalHeight.textContent = String(Math.max(0, Math.round(bestHeight / 10)));
+      gameOverOverlay.classList.remove('hidden');
+    }
+
+    function ensurePlatforms() {
+      while (nextPlatformY > cameraY - height * 1.5) {
+        platforms.push(createPlatform(nextPlatformY));
+        nextPlatformY -= platformGapY * randomRange(0.88, 1.1);
+      }
+      platforms = platforms.filter(p => p.y < cameraY + height + 220);
+    }
+
+    function update(dt) {
+      if (gameOver) return;
+
+      player.vx = 0;
+      if (keys.left) { player.vx -= moveSpeed; player.facing = -1; }
+      if (keys.right) { player.vx += moveSpeed; player.facing = 1; }
+      if (keys.jump && (player.onGround || player.jumpCount < 2)) {
+        player.vy = -jumpVelocity;
+        player.onGround = false;
+        player.jumpCount += 1;
+        keys.jump = false;
+        player.jumpQueued = false;
+      }
+
+      player.vy += gravity * dt;
+      const prevY = player.y;
+      player.x += player.vx * dt;
+      player.y += player.vy * dt;
+
+      if (player.x < -player.w) player.x = width;
+      if (player.x > width) player.x = -player.w;
+
+      player.onGround = false;
+      for (const p of platforms) {
+        const crossing = prevY + player.h <= p.y && player.y + player.h >= p.y;
+        const withinX = player.x + player.w * 0.72 >= p.x && player.x + player.w * 0.28 <= p.x + p.w;
+        if (crossing && withinX && player.vy >= 0) {
+          player.y = p.y - player.h;
+          player.vy = 0;
+          player.onGround = true;
+          player.jumpCount = 0;
+          if (!p.counted) {
+            p.counted = true;
+            landedPlatforms += 1;
+          }
+        }
+      }
+
+      const targetCamera = Math.min(cameraY, player.y - height * 0.45);
+      cameraY += (targetCamera - cameraY) * Math.min(1, dt * 5);
+      bestHeight = Math.max(bestHeight, Math.max(0, (height - 140) - player.y));
+
+      lavaHeight += lavaSpeed * dt;
+      lavaYWorld = height - lavaHeight;
+
+      ensurePlatforms();
+      updateHud();
+
+      if (player.y + player.h >= lavaYWorld) {
+        triggerGameOver();
+      }
+    }
+
+    function drawBackground() {
+      ctx.clearRect(0, 0, width, height);
+      const sky = ctx.createLinearGradient(0, 0, 0, height);
+      sky.addColorStop(0, '#102910');
+      sky.addColorStop(0.45, '#081408');
+      sky.addColorStop(1, '#050505');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, width, height);
+
+      for (let i = 0; i < 36; i++) {
+        const px = (i * 137.2) % width;
+        const py = ((i * 91.7) - cameraY * 0.18) % height;
+        ctx.fillStyle = i % 4 === 0 ? 'rgba(196,255,114,0.2)' : 'rgba(141,255,120,0.12)';
+        ctx.fillRect(px, py < 0 ? py + height : py, i % 3 === 0 ? 3 : 2, i % 3 === 0 ? 3 : 2);
+      }
+    }
+
+    function drawPlatforms() {
+      for (const p of platforms) {
+        const sy = p.y - cameraY;
+        if (sy > height + 40 || sy < -40) continue;
+        const glow = 0.45 + Math.sin(performance.now() * 0.004 + p.pulse) * 0.08;
+        ctx.fillStyle = `rgba(141,255,120,${glow})`;
+        ctx.fillRect(p.x, sy, p.w, p.h);
+        ctx.fillStyle = 'rgba(234,255,234,0.45)';
+        ctx.fillRect(p.x + 4, sy + 3, p.w - 8, 3);
+      }
+    }
+
+    function drawPlayer() {
+      const sy = player.y - cameraY;
+      ctx.save();
+      ctx.translate(player.x + player.w / 2, sy + player.h / 2);
+      ctx.fillStyle = player.color;
+      ctx.font = '24px "Press Start 2P"';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.shadowColor = 'rgba(141,255,120,0.18)';
+      ctx.shadowBlur = 8;
+      ctx.fillText('./', 0, 0);
+      ctx.restore();
+    }
+
+    function drawLava() {
+      const sy = lavaYWorld - cameraY;
+      if (sy > height) return;
+      const top = Math.max(0, sy);
+      const gradient = ctx.createLinearGradient(0, top, 0, height);
+      gradient.addColorStop(0, 'rgba(255,96,56,0.9)');
+      gradient.addColorStop(0.5, 'rgba(255,158,61,0.96)');
+      gradient.addColorStop(1, 'rgba(120,20,0,0.98)');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, top, width, height - top);
+      ctx.fillStyle = 'rgba(255,220,120,0.42)';
+      for (let i = 0; i < width; i += 28) {
+        const wave = Math.sin(performance.now() * 0.003 + i * 0.04) * 5;
+        ctx.fillRect(i, top + wave, 18, 4);
+      }
+    }
+
+    function draw() {
+      drawBackground();
+      drawPlatforms();
+      drawPlayer();
+      drawLava();
+    }
+
+    function loop(timestamp) {
+      if (!lastTime) lastTime = timestamp;
+      const dt = Math.min(0.032, (timestamp - lastTime) / 1000);
+      lastTime = timestamp;
+      update(dt);
+      draw();
+      animationId = requestAnimationFrame(loop);
+    }
+
+    window.addEventListener('resize', () => {
+      resizeCanvas();
+      if (started) ensurePlatforms();
+    });
+
+    window.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowLeft') { keys.left = true; event.preventDefault(); }
+      if (event.key === 'ArrowRight') { keys.right = true; event.preventDefault(); }
+      if (event.key === 'ArrowUp' || event.code === 'Space') {
+        keys.jump = true;
+        player.jumpQueued = true;
+        event.preventDefault();
+      }
+      if (gameOver && event.key.toLowerCase() === 'r') resetGame();
+    }, { passive: false });
+
+    window.addEventListener('keyup', (event) => {
+      if (event.key === 'ArrowLeft') keys.left = false;
+      if (event.key === 'ArrowRight') keys.right = false;
+      if (event.key === 'ArrowUp' || event.code === 'Space') {
+        keys.jump = false;
+        player.jumpQueued = false;
+      }
+    });
+
+    startButton.addEventListener('click', startGame);
+    restartButton.addEventListener('click', resetGame);
+
+    resizeCanvas();
+    drawBackground();
+  </script>
+</body>
+</html>
